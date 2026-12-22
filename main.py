@@ -93,18 +93,24 @@ class KSResult:
             raise ValueError("A scope cannot contain a variable more than once.")
 
         try:
-            canonical_scope = tuple(
-                sorted(self._variable_to_id[name] for name in scope)
-            )
+            # 1. Get the IDs in the original order requested
+            original_ids = [self._variable_to_id[name] for name in scope]
+            # 2. Create the canonical sorted tuple for the dictionary key
+            canonical_scope = tuple(sorted(original_ids))
         except KeyError as exc:
             raise ValueError(f"Unknown variable: {exc.args[0]!r}") from None
+
+        # 3. Create a map from variable ID to its bit position in the canonical code
+        # Example: if canonical_scope is (0, 2), then {0: 0, 2: 1}
+        id_to_pos = {vid: pos for pos, vid in enumerate(canonical_scope)}
 
         bad = self._bad[canonical_scope]
         size = len(canonical_scope)
 
         for code in range(1 << size):
             if not bad[code]:
-                yield tuple((code >> position) & 1 for position in range(size))
+                # 4. Extract bits using the original_ids order
+                yield tuple((code >> id_to_pos[vid]) & 1 for vid in original_ids)
 
 
 def _run_ks5(
